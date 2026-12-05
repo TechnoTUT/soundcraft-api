@@ -35,6 +35,23 @@ uv run soundcraft-api --host 0.0.0.0 --no-auth
 - `GET /healthz` is always open and reports whether the server is connected to the mixer.
 - The API reference is served at `/docs`.
 
+## Starting the server automatically
+
+Clients can start the server themselves when it is not running:
+
+```python
+from soundcraft_api.autostart import ensure_server
+
+ensure_server()  # SOUNDCRAFT_API_URL, default http://127.0.0.1:8180
+```
+
+- It only starts a server for a URL on this computer (`127.0.0.1`, `localhost` or `::1`), and only when nothing answers there.
+- The server runs as a separate process and keeps running after the client exits, so several clients can share it.
+- The server reads the usual environment variables (`MIXER_IP` and so on) from the client's environment. Its log goes to `soundcraft-api.log` in the system's temporary directory.
+- It needs the `server` extra. Set `SOUNDCRAFT_API_AUTOSTART=0` to turn it off.
+
+soundcraft-ui-mcp and utone-tuner call it at startup.
+
 ## Using the client
 
 Add this repository as a git submodule and install it as a path dependency:
@@ -144,6 +161,7 @@ WebSocket clients that cannot set headers may pass the token as `?token=`.
 | `SOUNDCRAFT_API_HOST` / `SOUNDCRAFT_API_PORT` | `127.0.0.1` / `8180` | Listen address and port |
 | `SOUNDCRAFT_API_TOKEN` | (none) | Bearer token |
 | `SOUNDCRAFT_API_NO_AUTH` | (unset) | `1` serves without authentication on a non-localhost address (same as `--no-auth`) |
+| `SOUNDCRAFT_API_AUTOSTART` | (unset) | `0` stops clients from starting a local server automatically |
 | `MAX_FADER_DB` | `0` | Fader limit |
 | `MAX_AUX_SEND_DB` | `0` | AUX send limit |
 | `MAX_EQ_BOOST_DB` | `6` | EQ boost limit |
