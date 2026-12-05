@@ -43,11 +43,15 @@ def is_running(url: str, timeout: float = 1.0) -> bool:
     return True
 
 
-def ensure_server(url: str | None = None, *, timeout: float = 15.0) -> subprocess.Popen | None:
+def ensure_server(
+    url: str | None = None, *, timeout: float = 15.0, sync_timeout: float = 5.0
+) -> subprocess.Popen | None:
     """Make sure soundcraft-api answers at ``url``. Returns the process if this call started it, else None.
 
     Does nothing when the server already answers, when ``url`` is not on this computer, or when
     ``SOUNDCRAFT_API_AUTOSTART=0``. The server needs the ``server`` extra (``soundcraft-api[server]``).
+    After starting it, waits up to ``sync_timeout`` seconds for it to sync with the mixer (an unreachable mixer
+    is not an error here: requests then fail with ``mixer_not_ready``).
     """
     url, _ = resolve_url_and_token(url, None)
     if is_running(url):
@@ -80,6 +84,7 @@ def ensure_server(url: str | None = None, *, timeout: float = 15.0) -> subproces
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if is_running(url, timeout=0.5):
+            _wait_synced(url, sync_timeout)
             return proc
         if proc.poll() is not None and not is_running(url, timeout=0.5):
             # exited without anyone answering (a concurrent start that won the port answers instead)
@@ -88,3 +93,14 @@ def ensure_server(url: str | None = None, *, timeout: float = 15.0) -> subproces
                 raise AutostartError(f"soundcraft-api が起動直後に終了しました。ログを確認してください: {path}")
         time.sleep(0.1)
     raise AutostartError(f"soundcraft-api が {timeout:.0f} 秒以内に応答しませんでした。ログ: {path}")
+
+
+def _wait_synced(url: str, timeout: float) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            if httpx.get(f"{url}/healthz", timeout=0.5).json().get("synced"):
+                return
+        except (httpx.HTTPError, ValueError):
+            pass
+        time.sleep(0.1)

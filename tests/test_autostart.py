@@ -22,7 +22,7 @@ def no_mixer(monkeypatch):
 
 def test_starts_once_and_reuses(no_mixer):
     url = f"http://127.0.0.1:{free_port()}"
-    proc = autostart.ensure_server(url, timeout=30)
+    proc = autostart.ensure_server(url, timeout=30, sync_timeout=0)
     try:
         assert proc is not None
         assert httpx.get(f"{url}/healthz").status_code == 200
